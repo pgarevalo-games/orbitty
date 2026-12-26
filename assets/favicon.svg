@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="spaceBg" cx="38%" cy="32%" r="78%">
+      <stop offset="0%" stop-color="#14233d"/>
+      <stop offset="55%" stop-color="#09101f"/>
+      <stop offset="100%" stop-color="#05080f"/>
+    </radialGradient>
+    <radialGradient id="planetGrad" cx="34%" cy="30%" r="72%">
+      <stop offset="0%" stop-color="#75b9de"/>
+      <stop offset="42%" stop-color="#2f678e"/>
+      <stop offset="82%" stop-color="#15324c"/>
+      <stop offset="100%" stop-color="#0a1929"/>
+    </radialGradient>
+    <radialGradient id="atmoGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="68%" stop-color="#5ec4d4" stop-opacity="0"/>
+      <stop offset="88%" stop-color="#5ec4d4" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#5ec4d4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="orbitStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5ec4d4" stop-opacity="0.95"/>
+      <stop offset="55%" stop-color="#9ee8f5" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#d9a559" stop-opacity="0.75"/>
+    </linearGradient>
+    <clipPath id="planetClip">
+      <circle cx="256" cy="256" r="102"/>
+    </clipPath>
+  </defs>
+
+  <rect width="512" height="512" rx="96" fill="url(#spaceBg)"/>
+
+  <!-- Background stars -->
+  <g fill="#dce8ff">
+    <circle cx="72" cy="84" r="3" opacity="0.65"/>
+    <circle cx="428" cy="96" r="3.2" opacity="0.75"/>
+    <circle cx="98" cy="414" r="2.6" opacity="0.55"/>
+    <circle cx="416" cy="402" r="2.8" opacity="0.65"/>
+    <circle cx="156" cy="64" r="2" opacity="0.45"/>
+    <circle cx="372" cy="436" r="2.2" opacity="0.5"/>
+    <circle cx="448" cy="240" r="2" opacity="0.45"/>
+    <circle cx="58" cy="288" r="2.2" opacity="0.45"/>
+  </g>
+
+  <g transform="translate(256 256) scale(0.88) translate(-256 -256)">
+    <!-- Subtle outer target ring -->
+    <circle cx="256" cy="256" r="186" fill="none" stroke="#5cb88a" stroke-width="5" stroke-dasharray="14 14" opacity="0.32"/>
+
+    <!-- Back half of tilted elliptical orbit -->
+    <g transform="rotate(-26 256 256)">
+      <path d="M 46 256 A 210 88 0 0 1 466 256" fill="none" stroke="url(#orbitStroke)" stroke-width="11" stroke-linecap="round" opacity="0.45"/>
+    </g>
+
+    <!-- Atmosphere glow -->
+    <circle cx="256" cy="256" r="134" fill="url(#atmoGlow)"/>
+
+    <!-- Planet sphere -->
+    <circle cx="256" cy="256" r="102" fill="url(#planetGrad)"/>
+    <g clip-path="url(#planetClip)">
+      <!-- Stylized continents -->
+      <path d="M180 218 Q214 196 242 216 Q266 232 252 260 Q226 276 196 262 Q170 246 180 218 Z" fill="#4f8e68" opacity="0.68"/>
+      <path d="M276 238 Q312 224 338 252 Q350 284 316 306 Q282 302 272 274 Q264 252 276 238 Z" fill="#5b966b" opacity="0.56"/>
+      <path d="M196 296 Q230 286 256 312 Q242 340 202 332 Z" fill="#709c6f" opacity="0.42"/>
+      <!-- Cloud bands -->
+      <path d="M160 198 Q220 182 288 198" fill="none" stroke="#e8f3fb" stroke-width="10" stroke-linecap="round" opacity="0.32"/>
+      <path d="M188 278 Q258 292 336 272" fill="none" stroke="#e8f3fb" stroke-width="8" stroke-linecap="round" opacity="0.25"/>
+      <!-- Day/night shadow crescent -->
+      <path d="M312 162 A112 112 0 0 1 206 356 A102 102 0 0 0 312 162 Z" fill="#040914" opacity="0.52"/>
+    </g>
+    <circle cx="256" cy="256" r="102" fill="none" stroke="#9ee8f5" stroke-width="3" opacity="0.4"/>
+
+    <!-- Front half of tilted elliptical orbit -->
+    <g transform="rotate(-26 256 256)">
+      <path d="M 466 256 A 210 88 0 0 1 46 256" fill="none" stroke="url(#orbitStroke)" stroke-width="12" stroke-linecap="round"/>
+    </g>
+
+    <!-- Orbiting metallic spacecraft probe on upper-right arc -->
+    <g transform="translate(418 176) rotate(-32)">
+      <circle cx="0" cy="0" r="30" fill="#5ec4d4" opacity="0.18"/>
+      <rect x="-10" y="-34" width="20" height="20" rx="3" fill="#254b6e" stroke="#9ee8f5" stroke-width="3"/>
+      <rect x="-10" y="14" width="20" height="20" rx="3" fill="#254b6e" stroke="#9ee8f5" stroke-width="3"/>
+      <polygon points="22,0 9,14 -16,12 -16,-12 9,-14" fill="#e8eef5"/>
+      <rect x="-10" y="-9" width="12" height="18" rx="2" fill="#d9a559"/>
+      <circle cx="16" cy="0" r="4.5" fill="#ffffff"/>
+    </g>
+
+    <!-- Small moon on lower-left -->
+    <circle cx="104" cy="348" r="22" fill="#9fb0c6"/>
+    <circle cx="98" cy="342" r="20" fill="#cfd9e6" opacity="0.55"/>
+    <circle cx="111" cy="354" r="5" fill="#6f829b" opacity="0.55"/>
+    <circle cx="96" cy="352" r="3.5" fill="#6f829b" opacity="0.45"/>
+  </g>
+</svg>

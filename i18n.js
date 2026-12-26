@@ -42,6 +42,8 @@ const i18n = {
     'mode.quiz.desc': 'Visual orbital scenarios and applied physics mastery checks.',
 
     // General UI
+    'ui.backHub': '← All Games',
+    'ui.backHubAria': 'Back to pgarevalo-games hub',
     'ui.resume': 'Resume',
     'ui.hint': 'Hint',
     'ui.showHint': 'Show Hint',
@@ -55,6 +57,16 @@ const i18n = {
     'ui.mute': 'Mute audio',
     'ui.unmute': 'Unmute audio',
     'ui.menu': 'Age & mode menu',
+
+    // Mobile PWA install
+    'install.btn': 'Install as App',
+    'install.aria': 'Add shortcut to home screen',
+    'install.iosKicker': 'MOBILE APP SHORTCUT',
+    'install.iosTitle': 'Install Orbitty',
+    'install.iosSubtitle': 'Add a shortcut to your home screen to open Orbitty full-screen like an app:',
+    'install.iosStep1': 'Tap the Share button (⬆) in your browser toolbar.',
+    'install.iosStep2': 'Choose "Add to Home Screen" and tap "Add".',
+    'install.iosClose': 'Got it',
 
     // Flight & time controls
     'controls.reset': 'Reset',
@@ -250,6 +262,8 @@ const i18n = {
     'mode.quiz.desc': 'Escenarios orbitales visuales y preguntas aplicadas de física.',
 
     // General UI
+    'ui.backHub': '← Todos los juegos',
+    'ui.backHubAria': 'Volver al catálogo de pgarevalo-games',
     'ui.resume': 'Continuar',
     'ui.hint': 'Pista',
     'ui.showHint': 'Ver pista',
@@ -263,6 +277,16 @@ const i18n = {
     'ui.mute': 'Silenciar audio',
     'ui.unmute': 'Activar audio',
     'ui.menu': 'Menú de edad y modo',
+
+    // Mobile PWA install
+    'install.btn': 'Instalar como app',
+    'install.aria': 'Crear acceso directo en la pantalla de inicio',
+    'install.iosKicker': 'ACCESO DIRECTO MÓVIL',
+    'install.iosTitle': 'Instalar Orbitty',
+    'install.iosSubtitle': 'Añade un acceso directo a tu pantalla de inicio para abrir Orbitty a pantalla completa como una app:',
+    'install.iosStep1': 'Pulsa el botón Compartir (⬆) en la barra del navegador.',
+    'install.iosStep2': 'Elige «Añadir a pantalla de inicio» y pulsa «Añadir».',
+    'install.iosClose': 'Entendido',
 
     // Flight & time controls
     'controls.reset': 'Reiniciar',
@@ -420,6 +444,49 @@ const i18n = {
     'fb.probeSelected': 'Sonda seleccionada: usa los impulsores o las teclas (W/S/A/D) para maniobrar.'
   }
 };
+
+const SHARED_LANG_KEY = 'pgarevalo_games_lang';
+
+/**
+ * Detect initial interface language synced across pgarevalo-games:
+ * 1) ?lang=es|en URL query param (persisted to shared key)
+ * 2) Shared localStorage key `pgarevalo_games_lang`
+ * 3) Optional game-local saved preference
+ * 4) Browser preferred languages (`navigator.languages` / `navigator.language`)
+ * 5) Default 'es'
+ */
+function detectInitialLang(savedFallback) {
+  try {
+    if (typeof window !== 'undefined' && window.location && window.location.search) {
+      const param = new URLSearchParams(window.location.search).get('lang');
+      if (param === 'es' || param === 'en') {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(SHARED_LANG_KEY, param);
+          }
+        } catch (_) {}
+        return param;
+      }
+    }
+    if (typeof localStorage !== 'undefined') {
+      const shared = localStorage.getItem(SHARED_LANG_KEY);
+      if (shared === 'es' || shared === 'en') return shared;
+    }
+    if (savedFallback === 'es' || savedFallback === 'en') return savedFallback;
+    if (typeof navigator !== 'undefined') {
+      const langs = Array.isArray(navigator.languages) && navigator.languages.length > 0
+        ? navigator.languages
+        : (navigator.language ? [navigator.language] : []);
+      for (const l of langs) {
+        const low = String(l || '').toLowerCase();
+        if (low.startsWith('es')) return 'es';
+        if (low.startsWith('en')) return 'en';
+      }
+      if (langs.length > 0) return 'en';
+    }
+  } catch (_) {}
+  return 'es';
+}
 
 /**
  * Translate a key into the requested language with optional {param} interpolation.
