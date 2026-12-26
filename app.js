@@ -29,7 +29,7 @@
   // --------------------------------------------------------------------------
   function loadPrefs() {
     const defaults = {
-      lang: 'en',
+      lang: null,
       muted: false,
       fontScale: 'md',
       age: '8-10',
@@ -39,26 +39,31 @@
       completedMissions: { '5-7': [], '8-10': [], '11-13': [], '14+': [] },
       sandboxBadges: []
     };
+    let parsed = {};
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return defaults;
-      const parsed = JSON.parse(raw);
-      return {
-        ...defaults,
-        ...parsed,
-        bestDrill: { ...defaults.bestDrill, ...(parsed.bestDrill || {}) },
-        bestQuiz: { ...defaults.bestQuiz, ...(parsed.bestQuiz || {}) },
-        completedMissions: { ...defaults.completedMissions, ...(parsed.completedMissions || {}) },
-        sandboxBadges: Array.isArray(parsed.sandboxBadges) ? parsed.sandboxBadges : []
-      };
+      if (raw) parsed = JSON.parse(raw) || {};
     } catch (_) {
-      return defaults;
+      parsed = {};
     }
+    const resolvedLang = detectInitialLang(parsed.lang);
+    return {
+      ...defaults,
+      ...parsed,
+      lang: resolvedLang,
+      bestDrill: { ...defaults.bestDrill, ...(parsed.bestDrill || {}) },
+      bestQuiz: { ...defaults.bestQuiz, ...(parsed.bestQuiz || {}) },
+      completedMissions: { ...defaults.completedMissions, ...(parsed.completedMissions || {}) },
+      sandboxBadges: Array.isArray(parsed.sandboxBadges) ? parsed.sandboxBadges : []
+    };
   }
 
   function savePrefs(prefs) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+      if (prefs && (prefs.lang === 'es' || prefs.lang === 'en')) {
+        localStorage.setItem(SHARED_LANG_KEY, prefs.lang);
+      }
     } catch (_) {}
   }
 
@@ -733,6 +738,7 @@
       this.dpr = Math.min(window.devicePixelRatio || 1, 2);
 
       this._bindEvents();
+      this._initPwaSupport();
       this._applyFontScale(this.state.fontScale, false);
       this._syncAudioIcon();
       this._handleResize();
@@ -746,6 +752,12 @@
       requestAnimationFrame((ts) => this._loop(ts));
     }
 
+    trackEvent(name, params) {
+      if (typeof window.pgTrack === 'function') {
+        window.pgTrack(name, Object.assign({ game: 'orbitty', lang: this.state.lang }, params));
+      }
+    }
+
     _cacheDom() {
       const byId = (id) => document.getElementById(id);
       return {
@@ -757,9 +769,16 @@
         btnLangEs: byId('btn-lang-es'),
 
         topLeftBar: byId('top-left-bar'),
+        btnBackHub: byId('btn-back-hub'),
         btnOpenMenu: byId('btn-open-menu'),
+        modeTabsNav: byId('mode-tabs'),
         activeAgePill: byId('active-age-pill'),
         modeTabs: Array.from(document.querySelectorAll('#mode-tabs .mode-tab')),
+
+        installAppWrap: byId('install-app-wrap'),
+        btnInstallApp: byId('btn-install-app'),
+        installIosModal: byId('install-ios-modal'),
+        btnInstallIosClose: byId('btn-install-ios-close'),
 
         hudLeft: byId('hud-left'),
         hudMission: byId('hud-mission'),
@@ -950,6 +969,27 @@
         this.audio.playClick();
         this.applyLanguage('es', true);
       });
+
+      // Mobile PWA install button & iOS home-screen guide modal
+      if (this.dom.btnInstallApp) {
+        this.dom.btnInstallApp.addEventListener('click', () => {
+          this.audio.playClick();
+          this._handleInstallAppClick();
+        });
+      }
+      if (this.dom.btnInstallIosClose) {
+        this.dom.btnInstallIosClose.addEventListener('click', () => {
+          this.audio.playClick();
+          this._closeInstallIosModal();
+        });
+      }
+      if (this.dom.installIosModal) {
+        this.dom.installIosModal.addEventListener('click', (e) => {
+          if (e.target === this.dom.installIosModal) {
+            this._closeInstallIosModal();
+          }
+        });
+      }
       this.dom.btnMute.addEventListener('click', () => {
         const nextMuted = !this.audio.isMuted();
         this.audio.setMuted(nextMuted);
@@ -1210,6 +1250,12 @@
       // Update dynamic tooltips & age-scaled telemetry / thruster labels
       this.dom.btnFontScale.title = this.t('ui.textSize');
       this.dom.btnOpenMenu.title = this.t('ui.menu');
+      if (this.dom.btnBackHub) {
+        this.dom.btnBackHub.setAttribute('aria-label', this.t('ui.backHubAria'));
+      }
+      if (this.dom.btnInstallApp) {
+        this.dom.btnInstallApp.setAttribute('aria-label', this.t('install.aria'));
+      }
       this._syncAudioIcon();
       this._syncAgeScaledLabels();
 
@@ -1234,6 +1280,133 @@
       if (persist) {
         this.prefs.lang = this.state.lang;
         savePrefs(this.prefs);
+        this.trackEvent('language_change', { lang: this.state.lang });
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // Mobile PWA Shortcut & Standalone Browser Detection
+    // ------------------------------------------------------------------------
+    _isStandaloneMode() {
+      const mqStandalone =
+        typeof window.matchMedia === 'function' &&
+        (window.matchMedia('(display-mode: standalone)').matches ||
+          window.matchMedia('(display-mode: fullscreen)').matches ||
+          window.matchMedia('(display-mode: minimal-ui)').matches);
+      const iosStandalone = typeof window.navigator !== 'undefined' && window.navigator.standalone === true;
+      return Boolean(mqStandalone || iosStandalone);
+    }
+
+    _isIosMobileBrowser() {
+      if (typeof window.navigator === 'undefined') return false;
+      const ua = String(window.navigator.userAgent || '');
+      const isIosUa = /iphone|ipad|ipod/i.test(ua);
+      const isIpadOs = window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1;
+      return isIosUa || isIpadOs;
+    }
+
+    _updateHubBackLinkVisibility() {
+      if (!this.dom.btnBackHub) return;
+      this.dom.btnBackHub.classList.toggle('hidden', this._isStandaloneMode());
+    }
+
+    _updateInstallButtonVisibility() {
+      if (!this.dom.installAppWrap) return;
+      if (this._isStandaloneMode()) {
+        this.dom.installAppWrap.classList.add('hidden');
+        return;
+      }
+      const canInstall = Boolean(this._deferredInstallPrompt) || this._isIosMobileBrowser();
+      this.dom.installAppWrap.classList.toggle('hidden', !canInstall);
+    }
+
+    _updateStandaloneUI() {
+      this._updateHubBackLinkVisibility();
+      this._updateInstallButtonVisibility();
+    }
+
+    _openInstallIosModal() {
+      if (this.dom.installIosModal) {
+        this.dom.installIosModal.classList.remove('hidden');
+      }
+    }
+
+    _closeInstallIosModal() {
+      if (this.dom.installIosModal) {
+        this.dom.installIosModal.classList.add('hidden');
+      }
+    }
+
+    async _handleInstallAppClick() {
+      if (this._deferredInstallPrompt) {
+        const promptEvent = this._deferredInstallPrompt;
+        this._deferredInstallPrompt = null;
+        try {
+          await promptEvent.prompt();
+          const choice = await promptEvent.userChoice;
+          this.trackEvent('pwa_install', {
+            platform: 'native_prompt',
+            outcome: choice && choice.outcome ? choice.outcome : 'unknown'
+          });
+        } catch (_) {}
+        this._updateInstallButtonVisibility();
+        return;
+      }
+
+      if (this._isIosMobileBrowser()) {
+        this.trackEvent('pwa_install', {
+          platform: 'ios_guide',
+          outcome: 'guide_opened'
+        });
+        this._openInstallIosModal();
+      }
+    }
+
+    _initPwaSupport() {
+      this._deferredInstallPrompt = null;
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        this._deferredInstallPrompt = e;
+        this._updateInstallButtonVisibility();
+      });
+
+      window.addEventListener('appinstalled', () => {
+        this._deferredInstallPrompt = null;
+        this._closeInstallIosModal();
+        this._updateStandaloneUI();
+        this.trackEvent('pwa_install', {
+          platform: 'native_prompt',
+          outcome: 'installed'
+        });
+      });
+
+      if (typeof window.matchMedia === 'function') {
+        ['(display-mode: standalone)', '(display-mode: fullscreen)', '(display-mode: minimal-ui)'].forEach((query) => {
+          const mq = window.matchMedia(query);
+          if (mq && typeof mq.addEventListener === 'function') {
+            mq.addEventListener('change', () => this._updateStandaloneUI());
+          }
+        });
+      }
+
+      this._updateStandaloneUI();
+
+      // Register Service Worker over HTTPS or localhost (never over file://)
+      const isSecureHost =
+        window.location &&
+        (window.location.protocol === 'https:' ||
+          window.location.hostname === 'localhost' ||
+          window.location.hostname === '127.0.0.1');
+      if (isSecureHost && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        const registerSw = () => {
+          navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+        };
+        if (document.readyState === 'complete') {
+          registerSw();
+        } else {
+          window.addEventListener('load', registerSw, { once: true });
+        }
       }
     }
 
@@ -1290,6 +1463,7 @@
     openMenu() {
       this._stopAllThrust();
       this.state.menuOpen = true;
+      document.body.classList.remove('sim-active');
       this.dom.startOverlay.classList.remove('hidden');
       this._syncStartOverlaySelections();
     }
@@ -1299,6 +1473,8 @@
       this.dom.startOverlay.classList.add('hidden');
       if (applyChanges) {
         this.launchFromSetup();
+      } else if (this.state.started) {
+        document.body.classList.add('sim-active');
       }
     }
 
@@ -1312,9 +1488,11 @@
       this.state.menuOpen = false;
       this.state.paused = false;
       this.state.zoom = 1;
+      document.body.classList.add('sim-active');
       this._syncPauseIcon();
       this.dom.startOverlay.classList.add('hidden');
-      this.dom.topLeftBar.classList.remove('hidden');
+      this.dom.btnOpenMenu.classList.remove('hidden');
+      this.dom.modeTabsNav.classList.remove('hidden');
       this._closeMilestoneModal();
 
       this._syncAgeScaledLabels();
@@ -1378,6 +1556,11 @@
       } else if (mode === 'quiz') {
         this.startQuizMode();
       }
+
+      this.trackEvent('game_start', {
+        mode,
+        age: this.state.age
+      });
     }
 
     // ------------------------------------------------------------------------
@@ -1541,6 +1724,7 @@
       this.audio.playCheckpoint();
       this._renderSandboxHud();
       this.showFeedback('fb.stepDone', { step: this.t(`sandbox.goal.${badgeId}`) }, 'success', 3.2);
+      this.trackEvent('sandbox_badge', { badge: badgeId, age: this.state.age });
     }
 
     // ------------------------------------------------------------------------
@@ -1792,6 +1976,18 @@
         quizSelected: null
       };
       this._renderMilestoneModal();
+
+      this.trackEvent('mission_complete', {
+        mission_id: m.id,
+        mission_index: this.state.missionIndex + 1,
+        age: this.state.age
+      });
+      if (isLast) {
+        this.trackEvent('game_complete', {
+          mode: 'guided',
+          age: this.state.age
+        });
+      }
     }
 
     // ------------------------------------------------------------------------
@@ -1952,6 +2148,15 @@
         isRecord
       };
       this._renderMilestoneModal();
+
+      this.trackEvent('game_complete', {
+        mode: 'drill',
+        age: this.state.age,
+        score: d.score,
+        hits: d.hits,
+        max_streak: d.maxStreak,
+        accuracy_pct: acc
+      });
     }
 
     // ------------------------------------------------------------------------
@@ -2082,6 +2287,14 @@
           best: this.prefs.bestQuiz[this.state.age] || qState.score
         };
         this._renderMilestoneModal();
+
+        this.trackEvent('game_complete', {
+          mode: 'quiz',
+          age: this.state.age,
+          correct: qState.score,
+          total: list.length,
+          mastery_pct: pct
+        });
       }
     }
 
@@ -2590,6 +2803,11 @@
     }
 
     _onKeyDown(e) {
+      if (e.code === 'Escape' && this.dom.installIosModal && !this.dom.installIosModal.classList.contains('hidden')) {
+        this._closeInstallIosModal();
+        return;
+      }
+
       if (e.repeat && ['Space', 'KeyR', 'KeyM', 'KeyL', 'KeyH'].includes(e.code)) return;
 
       if (e.code === 'KeyM') {
@@ -4072,8 +4290,15 @@
     }
   }
 
-  // Initialize when DOM is ready
-  window.addEventListener('DOMContentLoaded', () => {
-    window.orbitty = new OrbittyApp();
-  });
+  // Initialize when DOM is ready (safe even if loaded after DOMContentLoaded)
+  function bootOrbitty() {
+    if (!window.orbitty) {
+      window.orbitty = new OrbittyApp();
+    }
+  }
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', bootOrbitty, { once: true });
+  } else {
+    bootOrbitty();
+  }
 })();
