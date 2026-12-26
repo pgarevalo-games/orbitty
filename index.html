@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none';">
+  <meta name="description" content="Orbitty — Realistic interactive orbital mechanics simulator and learning lab.">
+  <meta name="theme-color" content="#060911">
+  <title>Orbitty — Orbital Mechanics Lab</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080d18'/%3E%3Cellipse cx='32' cy='32' rx='24' ry='10' transform='rotate(-26 32 32)' fill='none' stroke='%235ec4d4' stroke-width='2.5' opacity='0.85'/%3E%3Ccircle cx='32' cy='32' r='11' fill='%232e587a'/%3E%3Ccircle cx='28' cy='28' r='11' fill='%235b8bb0' opacity='0.45'/%3E%3Ccircle cx='51' cy='22' r='3.5' fill='%23e8eef5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-font-scale="md">
+  <!-- Main Interactive Orbital Canvas -->
+  <canvas id="space-canvas" aria-label="Orbitty orbital mechanics simulation canvas"></canvas>
+
+  <!-- Subtle tactile film grain overlay -->
+  <div class="grain-layer" aria-hidden="true"></div>
+
+  <!-- Fixed Top-Right Global Controls (Always Accessible) -->
+  <div id="top-right-controls" class="global-controls" role="region" aria-label="Display, audio, and language controls">
+    <button id="btn-font-scale" class="ctrl-btn ctrl-icon-btn" type="button" title="Text size" aria-label="Cycle text size">
+      <span class="font-scale-label">A</span>
+    </button>
+    <button id="btn-mute" class="ctrl-btn ctrl-icon-btn" type="button" aria-pressed="false" title="Toggle sound" aria-label="Toggle sound">
+      <svg id="icon-sound-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+      </svg>
+      <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <line x1="23" y1="9" x2="17" y2="15"></line>
+        <line x1="17" y1="9" x2="23" y2="15"></line>
+      </svg>
+    </button>
+    <div id="lang-toggle" class="lang-toggle" role="group" aria-label="Language selector">
+      <button id="btn-lang-en" class="lang-btn active" type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button id="btn-lang-es" class="lang-btn" type="button" data-lang="es" aria-pressed="false">ES</button>
+    </div>
+  </div>
+
+  <!-- Top-Left Navigation & Mode Bar (Active during simulation) -->
+  <header id="top-left-bar" class="top-left-bar hidden">
+    <button id="btn-open-menu" class="brand-menu-btn" type="button" aria-label="Open age and mode menu">
+      <svg class="brand-mark" viewBox="0 0 32 32" width="20" height="20" aria-hidden="true">
+        <ellipse cx="16" cy="16" rx="13" ry="5.5" transform="rotate(-24 16 16)" fill="none" stroke="currentColor" stroke-width="1.6" opacity="0.8"/>
+        <circle cx="16" cy="16" r="5.2" fill="currentColor" opacity="0.9"/>
+        <circle cx="27" cy="11" r="2" fill="#5ec4d4"/>
+      </svg>
+      <span class="brand-name">ORBITTY</span>
+      <span id="active-age-pill" class="age-pill">8–10</span>
+    </button>
+
+    <nav id="mode-tabs" class="mode-tabs" aria-label="Game modes">
+      <button class="mode-tab" type="button" data-mode="sandbox" data-i18n="mode.sandbox.short">Sandbox</button>
+      <button class="mode-tab" type="button" data-mode="guided" data-i18n="mode.guided.short">Guided</button>
+      <button class="mode-tab" type="button" data-mode="drill" data-i18n="mode.drill.short">Drill</button>
+      <button class="mode-tab" type="button" data-mode="quiz" data-i18n="mode.quiz.short">Quiz</button>
+    </nav>
+  </header>
+
+  <!-- Left Compact HUD Stack (Missions / Drill / Sandbox Controls + Telemetry) -->
+  <aside id="hud-left" class="hud-left hidden" aria-label="Mission and orbital telemetry">
+    <!-- Active Mode / Mission Panel -->
+    <section id="hud-mission" class="glass-panel hud-panel">
+      <div class="panel-header">
+        <div class="panel-title-group">
+          <span id="hud-kicker" class="panel-kicker">MISSION 1 OF 5</span>
+          <h2 id="hud-title" class="panel-title">First Stable Orbit</h2>
+        </div>
+        <button id="btn-toggle-hud" class="panel-collapse-btn" type="button" aria-expanded="true" aria-label="Collapse panel">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="18 15 12 9 6 15"></polyline>
+          </svg>
+        </button>
+      </div>
+
+      <div id="hud-panel-body" class="panel-body">
+        <p id="hud-desc" class="hud-desc"></p>
+
+        <!-- Guided Mission Switcher & Hint -->
+        <div id="guided-controls" class="sub-block hidden">
+          <div class="mission-nav">
+            <button id="btn-prev-mission" class="mini-btn" type="button" aria-label="Previous mission">‹</button>
+            <span id="mission-counter" class="mono-text">1 / 5</span>
+            <button id="btn-next-mission" class="mini-btn" type="button" aria-label="Next mission">›</button>
+            <button id="btn-mission-hint" class="mini-btn hint-trigger" type="button" data-i18n="ui.hint">Hint</button>
+          </div>
+          <div id="mission-hint-box" class="hint-box hidden"></div>
+        </div>
+
+        <!-- Drill Stats Block -->
+        <div id="drill-controls" class="sub-block hidden">
+          <div class="drill-grid">
+            <div class="drill-stat">
+              <span class="stat-label" data-i18n="drill.time">Time</span>
+              <span id="drill-timer" class="stat-value mono-text accent-cyan">75.0s</span>
+            </div>
+            <div class="drill-stat">
+              <span class="stat-label" data-i18n="drill.score">Score</span>
+              <span id="drill-score" class="stat-value mono-text">0</span>
+            </div>
+            <div class="drill-stat">
+              <span class="stat-label" data-i18n="drill.streak">Streak</span>
+              <span id="drill-streak" class="stat-value mono-text accent-amber">×1</span>
+            </div>
+            <div class="drill-stat">
+              <span class="stat-label" data-i18n="drill.best">Best</span>
+              <span id="drill-best" class="stat-value mono-text">0</span>
+            </div>
+          </div>
+          <div class="drill-actions">
+            <button id="btn-drill-restart" class="mini-btn" type="button" data-i18n="drill.newRun">New Run</button>
+            <span id="drill-target-spec" class="drill-target-spec mono-text"></span>
+          </div>
+        </div>
+
+        <!-- Sandbox Controls Block -->
+        <div id="sandbox-controls" class="sub-block hidden">
+          <div class="control-row">
+            <span class="row-label" data-i18n="sandbox.system">System</span>
+            <div class="seg-group" id="sandbox-presets">
+              <button class="seg-btn active" type="button" data-preset="terran" data-i18n="sandbox.preset.terran">Terran</button>
+              <button class="seg-btn" type="button" data-preset="giant" data-i18n="sandbox.preset.giant">Ringed</button>
+              <button class="seg-btn" type="button" data-preset="binary" data-i18n="sandbox.preset.binary">Binary</button>
+            </div>
+          </div>
+
+          <div class="control-row">
+            <span class="row-label" data-i18n="sandbox.tool">Tool</span>
+            <div class="seg-group" id="sandbox-tools">
+              <button class="seg-btn active" type="button" data-tool="launch" data-i18n="sandbox.tool.launch">Launch Probe</button>
+              <button class="seg-btn" type="button" data-tool="planet" data-i18n="sandbox.tool.planet">Add Moon</button>
+            </div>
+          </div>
+
+          <div class="control-row slider-row">
+            <label for="sandbox-mass" class="row-label" data-i18n="sandbox.gravity">Gravity</label>
+            <input id="sandbox-mass" class="range-input" type="range" min="0.5" max="2.0" step="0.05" value="1.0">
+            <span id="sandbox-mass-val" class="mono-text small-val">1.00×</span>
+          </div>
+
+          <div class="toggle-pills">
+            <button id="btn-opt-vectors" class="pill-toggle active" type="button" aria-pressed="true" data-i18n="sandbox.vectors">Vectors</button>
+            <button id="btn-opt-field" class="pill-toggle active" type="button" aria-pressed="true" data-i18n="sandbox.field">Field</button>
+            <button id="btn-opt-guide" class="pill-toggle active" type="button" aria-pressed="true" data-i18n="sandbox.guide">Orbit Guide</button>
+            <button id="btn-sandbox-clear" class="pill-toggle danger-pill" type="button" data-i18n="sandbox.clear">Clear</button>
+          </div>
+        </div>
+
+        <!-- Objectives Checklist (Used in Guided, Drill, and Sandbox milestones) -->
+        <div id="hud-goals-wrap" class="goals-wrap">
+          <div class="goals-heading" data-i18n="ui.objectives">Objectives</div>
+          <ul id="hud-goals" class="goals-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Orbital Telemetry Strip -->
+    <section id="hud-telemetry" class="glass-panel telemetry-panel" aria-label="Orbital telemetry">
+      <div class="telemetry-head">
+        <span class="telemetry-title" data-i18n="telemetry.title">Telemetry</span>
+        <span id="tel-status" class="status-badge status-neutral">Staged</span>
+      </div>
+      <div class="telemetry-grid">
+        <div class="tel-item">
+          <span id="lbl-tel-speed" class="tel-label">Speed</span>
+          <span id="tel-speed" class="tel-val mono-text">—</span>
+        </div>
+        <div class="tel-item">
+          <span id="lbl-tel-pe" class="tel-label">Periapsis</span>
+          <span id="tel-pe" class="tel-val mono-text">—</span>
+        </div>
+        <div class="tel-item">
+          <span id="lbl-tel-ap" class="tel-label">Apoapsis</span>
+          <span id="tel-ap" class="tel-val mono-text">—</span>
+        </div>
+        <div class="tel-item">
+          <span id="lbl-tel-ecc" class="tel-label">Eccentricity</span>
+          <span id="tel-ecc" class="tel-val mono-text">—</span>
+        </div>
+      </div>
+
+      <div id="tel-fuel-wrap" class="fuel-wrap hidden">
+        <div class="fuel-head">
+          <span id="lbl-tel-fuel" class="tel-label">Thruster Δv</span>
+          <span id="tel-fuel-val" class="mono-text small-val">100%</span>
+        </div>
+        <div class="fuel-track">
+          <div id="tel-fuel-bar" class="fuel-fill" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <div id="formula-strip" class="formula-strip hidden">
+        <span class="mono-text">v<sub>c</sub> = √(μ/r)</span>
+        <span class="mono-text">v<sub>esc</sub> = √2·v<sub>c</sub></span>
+        <span class="mono-text">e = (r<sub>a</sub>−r<sub>p</sub>)/(r<sub>a</sub>+r<sub>p</sub>)</span>
+      </div>
+    </section>
+  </aside>
+
+  <!-- Concise Feedback & Coaching Banner -->
+  <div id="feedback-banner" class="feedback-banner hidden" role="status" aria-live="polite">
+    <span class="feedback-dot" aria-hidden="true"></span>
+    <span id="feedback-text" class="feedback-text"></span>
+  </div>
+
+  <!-- Bottom Flight & Time Controls Bar -->
+  <footer id="bottom-bar" class="bottom-bar hidden">
+    <div class="control-cluster glass-pill">
+      <button id="btn-pause" class="dock-btn" type="button" title="Pause / Resume (Space)" aria-label="Pause or resume">
+        <svg id="icon-pause" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+          <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+          <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+        </svg>
+        <svg id="icon-play" class="hidden" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+          <polygon points="6 4 20 12 6 20 6 4"></polygon>
+        </svg>
+      </button>
+
+      <div class="warp-group" role="group" aria-label="Simulation speed">
+        <button class="warp-btn" type="button" data-warp="0.5">0.5×</button>
+        <button class="warp-btn active" type="button" data-warp="1">1×</button>
+        <button class="warp-btn" type="button" data-warp="2">2×</button>
+        <button class="warp-btn" type="button" data-warp="4">4×</button>
+      </div>
+
+      <span class="dock-sep" aria-hidden="true"></span>
+
+      <button id="btn-reset" class="dock-btn text-dock-btn" type="button" title="Reset / Stage Probe (R)">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="1 4 1 10 7 10"></polyline>
+          <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+        </svg>
+        <span data-i18n="controls.reset">Reset</span>
+      </button>
+
+      <div class="zoom-group" role="group" aria-label="Camera zoom">
+        <button id="btn-zoom-out" class="dock-btn" type="button" aria-label="Zoom out">−</button>
+        <button id="btn-zoom-in" class="dock-btn" type="button" aria-label="Zoom in">+</button>
+      </div>
+    </div>
+
+    <!-- Tactile In-Flight Thruster Pad -->
+    <div id="thruster-pad" class="control-cluster glass-pill thruster-pad hidden" role="group" aria-label="Spacecraft thrusters">
+      <button id="btn-thrust-retro" class="thrust-btn" type="button" data-thrust="retro">
+        <span class="thrust-sym">−Δv</span>
+        <span class="thrust-lbl" data-i18n="thrust.retro">Brake</span>
+      </button>
+      <button id="btn-thrust-pro" class="thrust-btn thrust-primary" type="button" data-thrust="pro">
+        <span class="thrust-sym">+Δv</span>
+        <span class="thrust-lbl" data-i18n="thrust.pro">Boost</span>
+      </button>
+      <button id="btn-thrust-rad-in" class="thrust-btn radial-btn" type="button" data-thrust="radIn">
+        <span class="thrust-sym">↓R</span>
+        <span class="thrust-lbl" data-i18n="thrust.radIn">In</span>
+      </button>
+      <button id="btn-thrust-rad-out" class="thrust-btn radial-btn" type="button" data-thrust="radOut">
+        <span class="thrust-sym">↑R</span>
+        <span class="thrust-lbl" data-i18n="thrust.radOut">Out</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Quiz / Mastery Mode Docked Panel (Leaves Space Canvas Live Above) -->
+  <section id="quiz-panel" class="quiz-panel glass-panel hidden" aria-label="Interactive orbital quiz">
+    <div class="quiz-header">
+      <div class="quiz-meta">
+        <span id="quiz-progress" class="mono-text accent-cyan">1 / 8</span>
+        <span id="quiz-topic" class="quiz-topic-tag">Gravity</span>
+      </div>
+      <div class="quiz-scores">
+        <span class="mono-text"><span data-i18n="quiz.score">Score</span>: <strong id="quiz-score">0</strong></span>
+        <span class="mono-text muted-sep">·</span>
+        <span class="mono-text"><span data-i18n="quiz.best">Best</span>: <strong id="quiz-best">0</strong></span>
+      </div>
+    </div>
+
+    <div class="quiz-progress-bar">
+      <div id="quiz-progress-fill" class="quiz-progress-fill" style="width: 12.5%"></div>
+    </div>
+
+    <h2 id="quiz-question" class="quiz-question"></h2>
+
+    <div class="quiz-hint-row">
+      <button id="btn-quiz-hint" class="mini-btn hint-trigger" type="button" data-i18n="ui.showHint">Show Hint</button>
+      <p id="quiz-hint-text" class="quiz-hint-text hidden"></p>
+    </div>
+
+    <div id="quiz-options" class="quiz-options" role="radiogroup"></div>
+
+    <div id="quiz-feedback" class="quiz-feedback hidden" role="status" aria-live="polite">
+      <div id="quiz-feedback-title" class="quiz-feedback-title"></div>
+      <p id="quiz-feedback-body" class="quiz-feedback-body"></p>
+    </div>
+
+    <div class="quiz-footer">
+      <button id="btn-quiz-restart" class="mini-btn" type="button" data-i18n="quiz.restart">Restart</button>
+      <button id="btn-quiz-next" class="primary-btn compact-btn hidden" type="button" data-i18n="quiz.next">Next Question</button>
+    </div>
+  </section>
+
+  <!-- Milestone / Post-Mission / Post-Drill Modal -->
+  <div id="milestone-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="milestone-title">
+    <div class="modal-card glass-panel">
+      <div id="milestone-kicker" class="panel-kicker accent-emerald">MISSION COMPLETE</div>
+      <h2 id="milestone-title" class="modal-title">Orbit Established</h2>
+      <p id="milestone-summary" class="modal-summary"></p>
+
+      <div id="milestone-stats" class="milestone-stats hidden"></div>
+
+      <!-- Contextual 1-question milestone quiz -->
+      <div id="milestone-quiz" class="milestone-quiz hidden">
+        <div class="milestone-quiz-kicker" data-i18n="milestone.checkTitle">Quick Concept Check</div>
+        <p id="milestone-quiz-q" class="milestone-quiz-q"></p>
+        <div id="milestone-quiz-opts" class="quiz-options compact-options"></div>
+        <div id="milestone-quiz-fb" class="quiz-feedback hidden">
+          <div id="milestone-quiz-fb-title" class="quiz-feedback-title"></div>
+          <p id="milestone-quiz-fb-body" class="quiz-feedback-body"></p>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-milestone-secondary" class="secondary-btn" type="button">Replay</button>
+        <button id="btn-milestone-primary" class="primary-btn" type="button">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Launch / Age Selector & Mode Setup Overlay -->
+  <div id="start-overlay" class="start-overlay" role="dialog" aria-modal="true" aria-labelledby="start-title">
+    <div class="start-card glass-panel">
+      <header class="start-header">
+        <div class="start-brand">
+          <svg class="start-logo" viewBox="0 0 48 48" width="38" height="38" aria-hidden="true">
+            <ellipse cx="24" cy="24" rx="20" ry="8.2" transform="rotate(-24 24 24)" fill="none" stroke="#5ec4d4" stroke-width="1.8" opacity="0.85"/>
+            <ellipse cx="24" cy="24" rx="14" ry="14" fill="none" stroke="#93a4ba" stroke-width="0.9" stroke-dasharray="2.5 3" opacity="0.4"/>
+            <circle cx="24" cy="24" r="8.2" fill="#2c5576"/>
+            <path d="M18.5 18.2 A8.2 8.2 0 0 1 30.8 28.5 A8.2 8.2 0 0 1 18.5 18.2 Z" fill="#689ec2" opacity="0.5"/>
+            <circle cx="40.5" cy="16.5" r="2.7" fill="#e8eef5"/>
+          </svg>
+          <div>
+            <h1 id="start-title" class="start-title">ORBITTY</h1>
+            <p class="start-subtitle" data-i18n="start.subtitle">Interactive Orbital Mechanics &amp; Flight Dynamics Lab</p>
+          </div>
+        </div>
+        <button id="btn-close-menu" class="secondary-btn compact-btn hidden" type="button" data-i18n="ui.resume">Resume</button>
+      </header>
+
+      <!-- Step 1: Age Bracket Selector -->
+      <section class="setup-section" aria-labelledby="lbl-select-age">
+        <div class="section-label-row">
+          <span id="lbl-select-age" class="section-label" data-i18n="start.selectAge">1. Select Age Bracket</span>
+          <span class="section-hint" data-i18n="start.ageHint">Adapts language, precision, hints &amp; missions</span>
+        </div>
+        <div id="age-grid" class="age-grid" role="radiogroup" aria-labelledby="lbl-select-age">
+          <button class="age-card" type="button" data-age="5-7" aria-checked="false">
+            <span class="age-range">5–7</span>
+            <span class="age-role" data-i18n="age.5-7.role">Explorer</span>
+            <span class="age-desc" data-i18n="age.5-7.desc">Simple words, wide orbit targets, full flight path preview</span>
+          </button>
+          <button class="age-card active" type="button" data-age="8-10" aria-checked="true">
+            <span class="age-range">8–10</span>
+            <span class="age-role" data-i18n="age.8-10.role">Navigator</span>
+            <span class="age-desc" data-i18n="age.8-10.desc">Core gravity concepts, moon flybys, balanced guidance</span>
+          </button>
+          <button class="age-card" type="button" data-age="11-13" aria-checked="false">
+            <span class="age-range">11–13</span>
+            <span class="age-role" data-i18n="age.11-13.role">Flight Engineer</span>
+            <span class="age-desc" data-i18n="age.11-13.desc">Orbital terms, Hohmann transfers, Δv fuel management</span>
+          </button>
+          <button class="age-card" type="button" data-age="14+" aria-checked="false">
+            <span class="age-range">14+</span>
+            <span class="age-role" data-i18n="age.14+.role">Astrodynamics</span>
+            <span class="age-desc" data-i18n="age.14+.desc">Tight tolerances, live formulas, precision maneuvers</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Step 2: Mode Selector -->
+      <section class="setup-section" aria-labelledby="lbl-select-mode">
+        <div class="section-label-row">
+          <span id="lbl-select-mode" class="section-label" data-i18n="start.selectMode">2. Choose Mode</span>
+        </div>
+        <div id="mode-grid" class="mode-grid" role="radiogroup" aria-labelledby="lbl-select-mode">
+          <button class="mode-card" type="button" data-mode="sandbox" aria-checked="false">
+            <div class="mode-card-head">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"></circle>
+                <ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-25 12 12)"></ellipse>
+                <ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(35 12 12)"></ellipse>
+              </svg>
+              <span class="mode-card-title" data-i18n="mode.sandbox.name">Free Sandbox</span>
+            </div>
+            <span class="mode-card-desc" data-i18n="mode.sandbox.desc">Open space lab. Launch satellites, place moons, explore gravity freely.</span>
+          </button>
+
+          <button class="mode-card active" type="button" data-mode="guided" aria-checked="true">
+            <div class="mode-card-head">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <circle cx="12" cy="12" r="4"></circle>
+                <line x1="12" y1="3" x2="12" y2="6"></line>
+                <line x1="21" y1="12" x2="18" y2="12"></line>
+              </svg>
+              <span class="mode-card-title" data-i18n="mode.guided.name">Guided Challenge</span>
+            </div>
+            <span class="mode-card-desc" data-i18n="mode.guided.desc">Step-by-step orbital missions with progressive flight objectives.</span>
+          </button>
+
+          <button class="mode-card" type="button" data-mode="drill" aria-checked="false">
+            <div class="mode-card-head">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="12" cy="13" r="8"></circle>
+                <polyline points="12 9 12 13 15 15"></polyline>
+                <line x1="9" y1="2" x2="15" y2="2"></line>
+              </svg>
+              <span class="mode-card-title" data-i18n="mode.drill.name">Timed Precision</span>
+            </div>
+            <span class="mode-card-desc" data-i18n="mode.drill.desc">Beat the clock injecting probes into changing target corridors.</span>
+          </button>
+
+          <button class="mode-card" type="button" data-mode="quiz" aria-checked="false">
+            <div class="mode-card-head">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                <line x1="9" y1="8" x2="16" y2="8"></line>
+                <line x1="9" y1="12" x2="14" y2="12"></line>
+              </svg>
+              <span class="mode-card-title" data-i18n="mode.quiz.name">Quiz &amp; Mastery</span>
+            </div>
+            <span class="mode-card-desc" data-i18n="mode.quiz.desc">Visual orbital scenarios and applied physics mastery checks.</span>
+          </button>
+        </div>
+      </section>
+
+      <footer class="start-footer">
+        <div class="start-controls-hint" data-i18n="start.inputHint">Drag to aim &amp; launch · Touch, mouse, and keyboard ready</div>
+        <button id="btn-start-launch" class="primary-btn" type="button" data-i18n="start.launch">Launch Orbitty</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Zero-dependency modular scripts (works on both file:// and GitHub Pages) -->
+  <script defer src="i18n.js"></script>
+  <script defer src="audio.js"></script>
+  <script defer src="scenarios.js"></script>
+  <script defer src="app.js"></script>
+</body>
+</html>
